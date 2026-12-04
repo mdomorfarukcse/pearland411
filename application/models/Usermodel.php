@@ -1620,7 +1620,7 @@ class Usermodel extends CI_Model
 	 * join dropped every one of them, which is why a directory with thousands
 	 * of businesses could render "No Listings Found".
 	 */
-	private function directoryQuery($cat_identifier = NULL)
+	private function directoryQuery($cat_identifier = NULL, $keyword = '')
 	{
 		$this->db->from('listings')
 			->join('user', 'listings.user_id = user.user_id', 'LEFT')
@@ -1644,6 +1644,21 @@ class Usermodel extends CI_Model
 		}
 
 		$this->applyPublishedListingFilter('listings');
+
+		// Directory search: matched in SQL across the WHOLE published set (and
+		// within the category when one is chosen), so the count, the pager and
+		// the rows all describe the same result set rather than the page shown.
+		$terms = $this->searchTerms($keyword);
+		if (!empty($terms)) {
+			$this->applySearchTerms(array(
+				'listings.listing_name',
+				'listings.listing_description',
+				'listings.listing_address',
+				'listings.service_offered',
+				'listings.service_locations',
+				'listing_categories.category_name',
+			), $terms);
+		}
 	}
 
 	/**
@@ -1658,11 +1673,12 @@ class Usermodel extends CI_Model
 	 * @param int|null        $limit
 	 * @param int|null        $offset
 	 * @param string          $sort  featured|newest|name|rating
+	 * @param string          $keyword optional search words, matched against the full set
 	 */
-	public function getListingByCategory($cat_identifier = NULL, $limit = NULL, $offset = NULL, $sort = 'featured')
+	public function getListingByCategory($cat_identifier = NULL, $limit = NULL, $offset = NULL, $sort = 'featured', $keyword = '')
 	{
 		$this->db->select('listings.*,user.name,listing_categories.category_name,listing_categories.category_slug');
-		$this->directoryQuery($cat_identifier);
+		$this->directoryQuery($cat_identifier, $keyword);
 
 		switch ($sort) {
 			case 'name':
@@ -1687,9 +1703,9 @@ class Usermodel extends CI_Model
 		return $this->db->limit($limit, $offset)->get()->result();
 	}
 
-	public function countListingsByCategory($cat_identifier = NULL)
+	public function countListingsByCategory($cat_identifier = NULL, $keyword = '')
 	{
-		$this->directoryQuery($cat_identifier);
+		$this->directoryQuery($cat_identifier, $keyword);
 
 		return $this->db->count_all_results();
 	}

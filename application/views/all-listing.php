@@ -27,6 +27,7 @@ $per_page       = isset($per_page)       ? (int) $per_page       : 10;
 $current_page   = isset($current_page)   ? (int) $current_page   : 1;
 $total_pages    = isset($total_pages)    ? (int) $total_pages    : 1;
 $sort           = isset($sort)           ? (string) $sort        : 'featured';
+$search_q       = isset($search_q)       ? (string) $search_q    : '';
 $cat_slug       = !empty($current_category_slug) ? (string) $current_category_slug : '';
 $cat_name       = !empty($current_category_name) ? (string) $current_category_name : '';
 if ($cat_slug !== '' && $cat_name === '') {
@@ -45,8 +46,10 @@ $ad_slots = (isset($ad_slots) && is_array($ad_slots)) ? $ad_slots : array(
 $dir_placeholder = base_url('assets/images/placeholder-listing.svg');
 
 /** Category URL that matches the routes in application/config/routes.php. */
-$dir_cat_url = function ($slug) {
-	return $slug !== '' ? base_url('all_listing/' . rawurlencode($slug)) : base_url('all_listing');
+$dir_cat_url = function ($slug) use ($search_q) {
+	$url = $slug !== '' ? base_url('all_listing/' . rawurlencode($slug)) : base_url('all_listing');
+	// Switching category keeps the keyword, so search and filter combine.
+	return $search_q !== '' ? $url . '?q=' . rawurlencode($search_q) : $url;
 };
 
 /**
@@ -210,13 +213,33 @@ $showing_to   = $current_offset + count($allListings);
 				include APPPATH . 'views/partials/ad_slot.php'; ?>
 				</div>
 
+				<?php /* Directory search. A plain GET form: it queries the whole directory
+				       (inside the chosen category) rather than the page on screen, and works
+				       without JavaScript. Sort rides along so searching does not reset it. */ ?>
+				<form class="p411-dir-search" method="get" role="search"
+				      action="<?= e_url(base_url('all_listing' . ($cat_slug !== '' ? '/' . rawurlencode($cat_slug) : ''))) ?>"
+				      style="display:flex;gap:8px;margin:0 0 16px;">
+					<label for="dirSearch" class="sr-only" style="position:absolute;left:-9999px;">Search the directory</label>
+					<input type="search" id="dirSearch" name="q" maxlength="100"
+					       value="<?= e_attr($search_q) ?>"
+					       placeholder="Search <?= $cat_slug !== '' ? e($cat_name) : 'all Pearland businesses' ?> by name, service or keyword"
+					       style="flex:1;min-width:0;padding:10px 14px;border:1px solid #cfd3dc;border-radius:8px;">
+					<?php if ($sort !== 'featured'): ?>
+						<input type="hidden" name="sort" value="<?= e_attr($sort) ?>">
+					<?php endif; ?>
+					<button type="submit" class="p411-btn">Search</button>
+					<?php if ($search_q !== ''): ?>
+						<a class="p411-btn p411-btn--ghost" href="<?= e_url(base_url('all_listing' . ($cat_slug !== '' ? '/' . rawurlencode($cat_slug) : ''))) ?>">Clear</a>
+					<?php endif; ?>
+				</form>
+
 				<?php if (!empty($allListings)): ?>
 					<div class="p411-toolbar">
 						<div class="p411-toolbar__count">
 							Showing <b><?= number_format($showing_from) ?>&ndash;<?= number_format($showing_to) ?></b>
 							of <b><?= number_format($total_listings) ?></b> business<?= $total_listings === 1 ? '' : 'es' ?>
 							<span class="p411-toolbar__meta">
-								<?= $cat_slug !== '' ? e($cat_name) . ' &middot; ' : '' ?>Pearland, TX
+								<?= $search_q !== '' ? '&ldquo;' . e($search_q) . '&rdquo; &middot; ' : '' ?><?= $cat_slug !== '' ? e($cat_name) . ' &middot; ' : '' ?>Pearland, TX
 								<?php if ($total_pages > 1): ?>
 									&middot; page <?= (int) $current_page ?> of <?= number_format($total_pages) ?>
 								<?php endif; ?>
@@ -346,6 +369,9 @@ $showing_to   = $current_offset + count($allListings);
 								<?php if (!empty($sort) && $sort !== 'featured'): ?>
 									<input type="hidden" name="sort" value="<?= e_attr($sort) ?>">
 								<?php endif; ?>
+								<?php if ($search_q !== ''): ?>
+									<input type="hidden" name="q" value="<?= e_attr($search_q) ?>">
+								<?php endif; ?>
 								<label for="p411-jump">Go to page</label>
 								<input type="number" id="p411-jump" name="page"
 								       min="1" max="<?= (int) $total_pages ?>"
@@ -366,7 +392,13 @@ $showing_to   = $current_offset + count($allListings);
 								<path d="m20 20-3.5-3.5"></path>
 							</svg>
 						</div>
-						<?php if (!empty($category_not_found)): ?>
+						<?php if ($search_q !== '' && empty($category_not_found)): ?>
+							<h3>No businesses match &ldquo;<?= e($search_q) ?>&rdquo;</h3>
+							<p>
+								Nothing in <?= $cat_slug !== '' ? e($cat_name) : 'the directory' ?> matches that search.
+								Check the spelling, try fewer or different words<?= $cat_slug !== '' ? ', or search every category' : '' ?>.
+							</p>
+						<?php elseif (!empty($category_not_found)): ?>
 							<?php // The slug matched no category at all. This used to be titled
 							      // "General" over an empty list, so a stale or renamed link looked
 							      // like a real section that happened to be empty. ?>
@@ -389,7 +421,10 @@ $showing_to   = $current_offset + count($allListings);
 							</p>
 						<?php endif; ?>
 						<div class="p411-empty__actions">
-							<?php if ($cat_slug !== ''): ?>
+							<?php if ($search_q !== ''): ?>
+								<a class="p411-btn" href="<?= e_url(base_url('all_listing' . ($cat_slug !== '' ? '/' . rawurlencode($cat_slug) : ''))) ?>">Clear search</a>
+								<a class="p411-btn p411-btn--ghost" href="<?= e_url(base_url('all_listing' . '?q=' . rawurlencode($search_q))) ?>">Search all categories</a>
+							<?php elseif ($cat_slug !== ''): ?>
 								<a class="p411-btn" href="<?= e_url(base_url('all_listing')) ?>">View all listings</a>
 								<a class="p411-btn p411-btn--ghost" href="<?= e_url(base_url('all-category')) ?>">Browse categories</a>
 							<?php else: ?>
@@ -630,17 +665,22 @@ $showing_to   = $current_offset + count($allListings);
 
 		var DIR_BASE = <?= json_encode(base_url('all_listing')) ?>;
 		var DIR_CAT  = <?= json_encode($cat_slug) ?>;
+		var DIR_Q    = <?= json_encode($search_q) ?>;
 
 		// Category filter — rebuilds the path, dropping any page offset so the
 		// visitor always lands on page one of the new category.
 		window.p411FilterByCategory = function (slug) {
-			window.location.href = slug ? DIR_BASE + '/' + encodeURIComponent(slug) : DIR_BASE;
+			var url = slug ? DIR_BASE + '/' + encodeURIComponent(slug) : DIR_BASE;
+			window.location.href = DIR_Q ? url + '?q=' + encodeURIComponent(DIR_Q) : url;
 		};
 
 		// Sort is a query string, so the category/offset segments are untouched.
 		window.p411Sort = function (value) {
 			var path = DIR_BASE + (DIR_CAT ? '/' + encodeURIComponent(DIR_CAT) : '');
-			window.location.href = value && value !== 'featured' ? path + '?sort=' + encodeURIComponent(value) : path;
+			var qs = [];
+			if (value && value !== 'featured') qs.push('sort=' + encodeURIComponent(value));
+			if (DIR_Q) qs.push('q=' + encodeURIComponent(DIR_Q));
+			window.location.href = qs.length ? path + '?' + qs.join('&') : path;
 		};
 
 		// Enquiry form: post in the background so the visitor keeps their place

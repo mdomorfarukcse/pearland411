@@ -6,6 +6,34 @@ migrations and key files touched so the next session doesn't have to re-read the
 
 ---
 
+## 2026-12-04 — Corrections checklist: directory search and duplicate-submit guard
+
+Source: the 3 Dec 2026 "Website Corrections & Completion Checklist" (items 01–03). The full
+item-by-item status is in `docs/CORRECTIONS_STATUS_2026-12.md`. No migration.
+
+### Added
+- **Directory search on `/all_listing`** (`?q=`). The directory had no search of its own, so
+  finding a business on page 20 meant paging. `Usermodel::directoryQuery()` now takes a keyword
+  and applies the existing `applySearchTerms()` (name, description, address, services, category)
+  to the whole published set, inside the chosen category when there is one. The count, pager and
+  rows share that query.
+- Search box, "no match" empty state and a Clear link in `views/all-listing.php`.
+
+### Fixed
+- `q` is carried through sort, category switching, numbered pager, prev/next and the go-to-page box.
+- **Repeated submission of the member "Add listing" form** (double-click / refresh) created a
+  second identical listing. Same member + name + address within 2 minutes now returns to the
+  existing confirmation page (`User::add_listing_scratch`).
+
+### Files
+`application/models/Usermodel.php`, `application/controllers/User.php`,
+`application/views/all-listing.php`, `docs/CORRECTIONS_STATUS_2026-12.md`.
+
+### Not verified
+Syntax-checked only (`php -l`); not run against a database or browser.
+
+---
+
 ## 2026-10-30 — Admin "Add listing" no longer requires a logo
 
 ### Fixed

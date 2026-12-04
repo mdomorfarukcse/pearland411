@@ -2226,7 +2226,12 @@ class User extends CI_Controller
 		//   /all_listing                    /all_listing/20
 		//   /all_listing/<category>         /all_listing/<category>/20
 		$per_page       = 10;
-		$total_listings = $this->usermodel->countListingsByCategory($cat_slug);
+		// Directory keyword (?q=). Searches every published listing — within the
+		// chosen category if there is one — not just the page on screen, and
+		// rides along on sort, category and pager links.
+		$q = trim((string) $this->input->get('q'));
+		if (function_exists('mb_substr')) $q = mb_substr($q, 0, 100, 'UTF-8');
+		$total_listings = $this->usermodel->countListingsByCategory($cat_slug, $q);
 		$total_pages    = (int) ceil($total_listings / $per_page);
 
 		/*
@@ -2254,7 +2259,10 @@ class User extends CI_Controller
 		}
 		$current_page = (int) floor($current_offset / $per_page) + 1;
 
-		$query_suffix = ($sort !== 'featured') ? '?sort=' . $sort : '';
+		$qs_parts = array();
+		if ($sort !== 'featured') $qs_parts['sort'] = $sort;
+		if ($q !== '')            $qs_parts['q']    = $q;
+		$query_suffix = $qs_parts ? '?' . http_build_query($qs_parts) : '';
 		$page_url = function ($offset) use ($cat_slug, $query_suffix) {
 			$path = 'all_listing';
 			if ($cat_slug)   $path .= '/' . rawurlencode($cat_slug);
@@ -2302,7 +2310,7 @@ class User extends CI_Controller
 			$pagination_html .= '</ul>';
 		}
 
-		$data['allListings']    = $this->usermodel->getListingByCategory($cat_slug, $per_page, $current_offset, $sort);
+		$data['allListings']    = $this->usermodel->getListingByCategory($cat_slug, $per_page, $current_offset, $sort, $q);
 		$data['link']           = $pagination_html;
 		// Where the "go to page" box posts: the category's own URL with no
 		// offset segment, so `?page=` is the only thing deciding the page.
@@ -2313,6 +2321,7 @@ class User extends CI_Controller
 		$data['current_offset'] = $current_offset;
 		$data['per_page']       = $per_page;
 		$data['sort']           = $sort;
+		$data['search_q']       = $q;
 
 		// Set page title based on category
 		$category_name = $cat_slug ? $this->usermodel->getCategoryNameBySlug($cat_slug) : '';
@@ -4500,6 +4509,23 @@ class User extends CI_Controller
 		if ($listing_email !== '' && !filter_var($listing_email, FILTER_VALIDATE_EMAIL)) $errors[] = 'The business email address does not look right.';
 		if ($errors) {
 			$this->renderListingWizard(array('errors' => $errors, 'old' => $old));
+			return;
+		}
+
+		// Repeated submission (double-click, refresh-and-resend, back button):
+		// the same member sending the same name + address within two minutes is
+		// the same business, not a second one. Go to the confirmation for the
+		// listing that was just saved instead of inserting a twin.
+		$recent = $this->db->select('listing_id')
+			->where('user_id', $logged_id)
+			->where('is_deleted', 0)
+			->where('LOWER(listing_name) =', strtolower($listing_name), TRUE)
+			->where('LOWER(listing_address) =', strtolower($listing_address), TRUE)
+			->where('created_at >=', date('Y-m-d H:i:s', time() - 120))
+			->order_by('listing_id', 'DESC')->limit(1)
+			->get('listings')->row();
+		if ($recent) {
+			redirect('user/listing-submitted/' . (int) $recent->listing_id);
 			return;
 		}
 
