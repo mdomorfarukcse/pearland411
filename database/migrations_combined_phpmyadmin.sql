@@ -2381,3 +2381,24 @@ WHERE NOT EXISTS (SELECT 1 FROM `services` s WHERE s.`slug` = seed.`slug`);
 
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+
+-- ---------------------------------------------------------------------------
+-- 0039_enquiry_hide_flags.sql — separate "hidden" flags for the enquiry
+-- owner and admin views (corrections checklist item 11). Idempotent.
+-- ---------------------------------------------------------------------------
+SET @t := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enquiries');
+SET @c := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enquiries' AND COLUMN_NAME = 'owner_hidden_at');
+SET @s := IF(@t = 1 AND @c = 0,
+    'ALTER TABLE `enquiries` ADD COLUMN `owner_hidden_at` DATETIME NULL DEFAULT NULL',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @c := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enquiries' AND COLUMN_NAME = 'admin_hidden_at');
+SET @s := IF(@t = 1 AND @c = 0,
+    'ALTER TABLE `enquiries` ADD COLUMN `admin_hidden_at` DATETIME NULL DEFAULT NULL',
+    'DO 0');
+PREPARE stmt FROM @s; EXECUTE stmt; DEALLOCATE PREPARE stmt;

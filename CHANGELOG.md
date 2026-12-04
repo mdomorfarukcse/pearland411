@@ -6,10 +6,12 @@ migrations and key files touched so the next session doesn't have to re-read the
 
 ---
 
-## 2026-12-04 — Corrections checklist: directory search and duplicate-submit guard
+## 2026-12-04 — Corrections checklist: directory search, duplicate-submit guard, independent enquiry delete
 
-Source: the 3 Dec 2026 "Website Corrections & Completion Checklist" (items 01–03). The full
-item-by-item status is in `docs/CORRECTIONS_STATUS_2026-12.md`. No migration.
+Source: the 3 Dec 2026 "Website Corrections & Completion Checklist" (items 01–03 and 11). The full
+item-by-item status is in `docs/CORRECTIONS_STATUS_2026-12.md`. **Run migration 0039**
+(`database/migrations/0039_enquiry_hide_flags.sql`, also in `migrations_combined_phpmyadmin.sql`); the
+code works before it is run, with Delete behaving as it did.
 
 ### Added
 - **Directory search on `/all_listing`** (`?q=`). The directory had no search of its own, so
@@ -25,12 +27,31 @@ item-by-item status is in `docs/CORRECTIONS_STATUS_2026-12.md`. No migration.
   second identical listing. Same member + name + address within 2 minutes now returns to the
   existing confirmation page (`User::add_listing_scratch`).
 
-### Files
-`application/models/Usermodel.php`, `application/controllers/User.php`,
-`application/views/all-listing.php`, `docs/CORRECTIONS_STATUS_2026-12.md`.
+- Keyword-search pages send `robots: noindex,follow` (canonical still points at the plain page).
+- **Enquiry Delete is now independent per side (0039).** The business owner's Delete and the admin's
+  Delete both removed the same `enquiries` row, so each wiped the other's copy. New
+  `owner_hidden_at` / `admin_hidden_at` columns: `Usermodel::hideEnquiryForOwner()` and
+  `Adminmodel::deleteEnquiry()` set their own flag; the owner list (`applyEnquiryReceiverScope`) and the
+  admin list/counts/saved list (`adminEnquiryScope`) filter on only their own. Admin Delete
+  (`admin/delete-enquiry`, `admin/delete-saved-enquiry`) is now POST-only with CSRF instead of a GET link.
+- Editing a listing with a required field blank re-shows what was typed instead of the saved record.
 
-### Not verified
-Syntax-checked only (`php -l`); not run against a database or browser.
+### Not changed, on purpose
+- Item 12 (Basic-plan enquiry preview) contradicts the earlier decision that every owner sees their own
+  leads; left as is pending Angel's answer.
+
+### Files
+`application/models/{Usermodel,Adminmodel}.php`, `application/controllers/{User,Admin}.php`,
+`application/views/{all-listing,admin/all_enquiry,admin/saved_enquiries}.php`,
+`database/migrations/0039_enquiry_hide_flags.sql`, `database/migrations_combined_phpmyadmin.sql`,
+`database/README.md`, `docs/CORRECTIONS_STATUS_2026-12.md`.
+
+### Verified
+Rendered `/all_listing` (controller + view) and ran the models against a MariaDB 10.11 test database with
+stub tables: search across the whole set, category scoping, deep pages, injection strings, noindex, the
+duplicate guard, and owner/admin enquiry independence before and after migration 0039 (run twice, both
+the per-file and the phpMyAdmin forms). Not run against the live schema or in a browser; the listing-edit
+overlay is syntax-checked only.
 
 ---
 

@@ -1884,7 +1884,8 @@ class User extends CI_Controller
 			return;
 		}
 
-		if ($this->usermodel->deleteEnquirySimple((int) $enquiry->enquiry_id)) {
+		// Removes it from this member's list only; the site's admins keep their copy.
+		if ($this->usermodel->hideEnquiryForOwner((int) $enquiry->enquiry_id)) {
 			$this->session->set_flashdata('success_msg', 'Enquiry #' . $enquiry_id . ' deleted successfully.');
 		} else {
 			$this->session->set_flashdata('error_msg', 'Failed to delete enquiry #' . $enquiry_id . '. Please try again.');
@@ -2345,6 +2346,10 @@ class User extends CI_Controller
 				. 'businesses with phone numbers, addresses, reviews and directions.';
 			$data['canonical_url']    = base_url('all_listing');
 		}
+
+		// A keyword-search result page is not worth indexing on its own (the
+		// canonical already points at the plain directory / category page).
+		if ($q !== '') $data['robots'] = 'noindex,follow';
 
 		$data['current_category_slug'] = $cat_slug;
 		$data['current_category_name'] = $category_name;
@@ -4860,6 +4865,14 @@ class User extends CI_Controller
 				// Required fields missing, show form with error (printed at
 				// the top of the form — it was set and never shown).
 				$data['error'] = 'Please fill in all required fields (Listing Name, Category, Phone)';
+				// Show what they typed, not the saved record, so one missing field
+				// does not wipe the rest of the form. Display only — nothing is
+				// saved here, and only columns the listing already has are overlaid.
+				foreach (array_keys(get_object_vars($data['listing'])) as $col) {
+					if ($col === 'listing_id' || $col === 'user_id' || $col === 'listing_slug') continue;
+					$posted = $this->input->post($col);
+					if (is_string($posted)) $data['listing']->$col = $posted;
+				}
 				$this->load->view('header', $data);
 				$this->load->view('edit_listings', $data);
 				$this->load->view('footer');

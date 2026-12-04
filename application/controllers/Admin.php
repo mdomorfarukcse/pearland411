@@ -6002,22 +6002,29 @@ class Admin extends CI_Controller
 		$this->load->view('admin/footer');
 	}
 
+	/**
+	 * POST only (CSRF-checked): this used to be a GET link, so an <img> on any
+	 * page an admin visited could delete an enquiry. Hides it from the admin
+	 * list; the business owner's copy is untouched.
+	 */
 	public function delete_enquiry($id)
 	{
-		if ($this->adminmodel->deleteEnquiry($id)) {
-			redirect('admin/enquiries', 'refresh');
-		} else {
-			redirect('admin/enquiries', 'refresh');
+		if ($this->input->method() !== 'post') {
+			show_404();
+			return;
 		}
+		$this->adminmodel->deleteEnquiry($id);
+		redirect('admin/enquiries', 'refresh');
 	}
 
 	public function delete_saved_enquiry($id)
 	{
-		if ($this->adminmodel->deleteEnquiry($id)) {
-			redirect('admin/saved-enquiry', 'refresh');
-		} else {
-			redirect('admin/saved-enquiry', 'refresh');
+		if ($this->input->method() !== 'post') {
+			show_404();
+			return;
 		}
+		$this->adminmodel->deleteEnquiry($id);
+		redirect('admin/saved-enquiry', 'refresh');
 	}
 
 	/*==========================================

@@ -108,7 +108,20 @@
 
 		public function countAllEnquiries()
 		{
-			return $this->db->count_all('enquiries');
+			$this->adminEnquiryScope();
+			return $this->db->count_all_results('enquiries');
+		}
+
+		/**
+		 * The admin's view of `enquiries` leaves out only what an ADMIN deleted
+		 * (migration 0039); an owner deleting from My Enquiries does not remove
+		 * it here. No-op on an install without the column.
+		 */
+		private function adminEnquiryScope()
+		{
+			if ($this->db->field_exists('admin_hidden_at', 'enquiries')) {
+				$this->db->where('admin_hidden_at IS NULL', NULL, FALSE);
+			}
 		}
 
 		// Demo: Monthly user registration stats (for chart)
@@ -2936,6 +2949,7 @@
 		public function getEnquiries($type = '')
 		{
 			$type = trim((string) $type);
+			$this->adminEnquiryScope();
 			if ($type !== '') $this->db->where('enquiry_type', $type);
 
 			return $this->db->order_by('enquiry_created_at', 'DESC')
@@ -2950,6 +2964,7 @@
 		 */
 		public function getEnquiryTypeCounts()
 		{
+			$this->adminEnquiryScope();
 			$rows = $this->db->select('enquiry_type, COUNT(*) AS total')
 							 ->group_by('enquiry_type')
 							 ->get('enquiries')->result();
@@ -2964,19 +2979,26 @@
 
 		public function savedEnquiry()
 		{
+			$this->adminEnquiryScope();
 			return $this->db->where('enquiry_save', 1)
 							->order_by('enquiry_created_at', 'DESC')
 							->order_by('enquiry_id', 'DESC')
 							->get('enquiries')->result();
 		}
 
+		/**
+		 * An admin's Delete: hides the enquiry from the ADMIN list only, so the
+		 * business owner keeps theirs. Removes the row on an install that has
+		 * not run migration 0039 (the old behaviour).
+		 */
 		public function deleteEnquiry($id)
 		{
-			if ($this->db->where('enquiry_id', $id)->delete('enquiries')) {
-				return true;
-			} else {
-				return false;
+			$id = (int) $id;
+			if ($this->db->field_exists('admin_hidden_at', 'enquiries')) {
+				return (bool) $this->db->where('enquiry_id', $id)
+					->update('enquiries', array('admin_hidden_at' => date('Y-m-d H:i:s')));
 			}
+			return (bool) $this->db->where('enquiry_id', $id)->delete('enquiries');
 		}
 
 

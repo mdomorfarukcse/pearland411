@@ -2586,6 +2586,11 @@ class Usermodel extends CI_Model
 	private function applyEnquiryReceiverScope($user_id)
 	{
 		$user_id = (int) $user_id;
+		// Enquiries the owner has deleted from their own list stay in the table
+		// (the admin's copy, the history) but leave this list (migration 0039).
+		if ($this->db->field_exists('owner_hidden_at', 'enquiries')) {
+			$this->db->where('owner_hidden_at IS NULL', NULL, FALSE);
+		}
 		if (!$this->db->field_exists('listing_id', 'enquiries')) {
 			$this->db->where('receiving_user_id', $user_id);
 			return;
@@ -2761,7 +2766,22 @@ class Usermodel extends CI_Model
 			->get()->row();
 	}
 
-	/** Unscoped delete by id. ADMIN ONLY — members go through getEnquiryForReceiver() first. */
+	/**
+	 * A business owner's "Delete" on My Enquiries. Hides the enquiry from the
+	 * OWNER'S list only; the admin still sees it. Falls back to removing the
+	 * row on an install that has not run migration 0039, which is the old
+	 * behaviour. Callers must have checked ownership (getEnquiryForReceiver()).
+	 */
+	public function hideEnquiryForOwner($enquiry_id)
+	{
+		if (!$this->db->field_exists('owner_hidden_at', 'enquiries')) {
+			return $this->deleteEnquirySimple($enquiry_id);
+		}
+		return (bool) $this->db->where('enquiry_id', (int) $enquiry_id)
+			->update('enquiries', array('owner_hidden_at' => date('Y-m-d H:i:s')));
+	}
+
+	/** Unscoped delete by id. Removes the row for good — prefer hideEnquiryForOwner()/Adminmodel::deleteEnquiry(). */
 	public function deleteEnquirySimple($enquiry_id)
 	{
 		$this->db->where('enquiry_id', (int) $enquiry_id);

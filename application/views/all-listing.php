@@ -423,7 +423,9 @@ $showing_to   = $current_offset + count($allListings);
 						<div class="p411-empty__actions">
 							<?php if ($search_q !== ''): ?>
 								<a class="p411-btn" href="<?= e_url(base_url('all_listing' . ($cat_slug !== '' ? '/' . rawurlencode($cat_slug) : ''))) ?>">Clear search</a>
-								<a class="p411-btn p411-btn--ghost" href="<?= e_url(base_url('all_listing' . '?q=' . rawurlencode($search_q))) ?>">Search all categories</a>
+								<?php if ($cat_slug !== ''): ?>
+									<a class="p411-btn p411-btn--ghost" href="<?= e_url(base_url('all_listing' . '?q=' . rawurlencode($search_q))) ?>">Search all categories</a>
+								<?php endif; ?>
 							<?php elseif ($cat_slug !== ''): ?>
 								<a class="p411-btn" href="<?= e_url(base_url('all_listing')) ?>">View all listings</a>
 								<a class="p411-btn p411-btn--ghost" href="<?= e_url(base_url('all-category')) ?>">Browse categories</a>

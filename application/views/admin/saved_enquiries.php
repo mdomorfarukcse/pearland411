@@ -118,7 +118,10 @@ $enq_link = function ($enq) {
           <?php endif; ?>
         </td>
         <td>
-          <a onclick="javascript:deleteConfirm('<?php echo base_url().'admin/delete-saved-enquiry/'.$enq->enquiry_id;?>');"  href="#" class="db-list-edit">Delete</a>
+          <form method="post" action="<?= e_attr(base_url('admin/delete-saved-enquiry/' . (int) $enq->enquiry_id)) ?>" style="display:inline;"
+                onsubmit="return confirm('Remove this enquiry from the admin list? The business owner keeps their copy.');">
+            <button type="submit" class="db-list-edit" style="border:0;background:none;padding:0;cursor:pointer;">Delete</button>
+          </form>
         </td>
 
       </tr>
